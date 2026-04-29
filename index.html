@@ -1,0 +1,2262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能存款与财务管理系统</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --text-light: #64748b;
+            --border: #e2e8f0;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+        }
+        /* Login Screen */
+        .login-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+        .login-screen.hidden { display: none; }
+        .login-box {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+        }
+        .login-box h2 { margin-bottom: 10px; color: var(--text); font-size: 1.5rem; }
+        .login-box p { margin-bottom: 25px; color: var(--text-light); font-size: 0.9rem; }
+        .login-box .icon-lock { font-size: 3rem; margin-bottom: 15px; }
+        .login-box input {
+            width: 100%;
+            padding: 14px;
+            margin-bottom: 15px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 1rem;
+            text-align: center;
+        }
+        .login-box input:focus { border-color: var(--primary); outline: none; }
+        .login-box button {
+            width: 100%;
+            padding: 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .login-box button:hover { background: var(--primary-dark); }
+        .login-box .toggle-mode {
+            margin-top: 15px;
+            font-size: 0.85rem;
+            color: var(--text-light);
+        }
+        .login-box .toggle-mode a { color: var(--primary); cursor: pointer; text-decoration: underline; }
+        .login-error { color: var(--danger); font-size: 0.85rem; margin-bottom: 10px; display: none; }
+
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 30px 0;
+            margin-bottom: 30px;
+            border-radius: 0 0 20px 20px;
+        }
+        header h1 { font-size: 1.8rem; margin-bottom: 5px; }
+        header p { opacity: 0.9; font-size: 0.95rem; }
+
+        /* Sync Status */
+        .sync-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .sync-status.synced { background: #d1fae5; color: #065f46; }
+        .sync-status.syncing { background: #fef3c7; color: #92400e; }
+        .sync-status.offline { background: #fee2e2; color: #991b1b; }
+        .sync-dot { width: 8px; height: 8px; border-radius: 50%; }
+        .synced .sync-dot { background: var(--success); }
+        .syncing .sync-dot { background: var(--warning); animation: pulse 1s infinite; }
+        .offline .sync-dot { background: var(--danger); }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            padding: 12px 24px;
+            border: none;
+            background: var(--card);
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: var(--text-light);
+            transition: all 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .tab-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .tab-btn.active { background: var(--primary); color: white; }
+
+        /* Cards */
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .card h2 {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .card h2 .icon { font-size: 1.4rem; }
+
+        /* Grid */
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+
+        /* Stats */
+        .stat-box {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .stat-box.warning { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); }
+        .stat-box.success { background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); }
+        .stat-label { font-size: 0.85rem; color: var(--text-light); margin-bottom: 5px; }
+        .stat-value { font-size: 1.8rem; font-weight: 700; color: var(--text); }
+
+        /* Tables */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: #f8fafc; font-weight: 600; color: var(--text-light); font-size: 0.85rem; }
+        tr:hover { background: #f8fafc; }
+        .amount { font-weight: 600; }
+        .negative { color: var(--danger); }
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 500; }
+        .badge-demand { background: #dbeafe; color: #1e40af; }
+        .badge-time { background: #d1fae5; color: #065f46; }
+        .badge-cd { background: #fef3c7; color: #92400e; }
+        .badge-soon { background: #fee2e2; color: #991b1b; }
+
+        /* Forms */
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        .form-group { margin-bottom: 15px; }
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-light);
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--primary); }
+
+        /* Buttons */
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 500; transition: all 0.2s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-sm { padding: 6px 12px; font-size: 0.8rem; }
+
+        /* Alert */
+        .alert { padding: 15px 20px; border-radius: 10px; margin-bottom: 20px; display: flex; align-items: flex-start; gap: 12px; }
+        .alert-info { background: #eff6ff; border-left: 4px solid var(--primary); }
+        .alert-warning { background: #fffbeb; border-left: 4px solid var(--warning); }
+        .alert-success { background: #ecfdf5; border-left: 4px solid var(--success); }
+        .alert-title { font-weight: 600; margin-bottom: 5px; }
+        .alert-text { font-size: 0.9rem; color: var(--text-light); }
+
+        /* Rate Cards */
+        .rate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
+        .rate-card { background: #f8fafc; padding: 15px; border-radius: 10px; border: 1px solid var(--border); }
+        .rate-card h4 { font-size: 0.9rem; margin-bottom: 10px; color: var(--text); }
+        .rate-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.85rem; border-bottom: 1px dashed var(--border); }
+        .rate-row:last-child { border-bottom: none; }
+        .rate-name { color: var(--text-light); }
+        .rate-value { font-weight: 600; }
+
+        /* Expense Categories */
+        .expense-category { display: flex; align-items: center; gap: 15px; padding: 15px; background: #f8fafc; border-radius: 10px; margin-bottom: 10px; }
+        .category-icon { font-size: 2rem; }
+        .category-info { flex: 1; }
+        .category-name { font-weight: 600; }
+        .category-amount { font-size: 1.2rem; font-weight: 700; color: var(--primary); }
+        .category-bar { height: 8px; background: var(--border); border-radius: 4px; margin-top: 8px; overflow: hidden; }
+        .category-bar-fill { height: 100%; background: var(--primary); border-radius: 4px; transition: width 0.5s ease; }
+
+        /* Advice Cards */
+        .advice-card { padding: 20px; background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border-radius: 12px; margin-bottom: 15px; border-left: 4px solid var(--warning); }
+        .advice-card h4 { margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+
+        /* Hide sections */
+        .section { display: none; }
+        .section.active { display: block; }
+
+        /* Modal */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .modal { background: white; border-radius: 16px; padding: 25px; max-width: 500px; width: 90%; max-height: 90vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h3 { font-size: 1.2rem; }
+        .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; }
+
+        /* Toast */
+        .toast { position: fixed; bottom: 20px; right: 20px; padding: 15px 25px; background: var(--success); color: white; border-radius: 10px; z-index: 2000; transform: translateY(100px); opacity: 0; transition: all 0.3s; }
+        .toast.show { transform: translateY(0); opacity: 1; }
+
+        /* Summary Cards */
+        .summary-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+        .summary-row:last-child { border-bottom: none; }
+        .summary-label { color: var(--text-light); }
+        .summary-value { font-weight: 600; }
+
+        /* Fixed Expenses */
+        .fixed-expense-card { background: #f8fafc; border-radius: 12px; padding: 20px; margin-bottom: 15px; border: 1px solid var(--border); }
+        .fixed-expense-header { display: flex; align-items: center; gap: 15px; margin-bottom: 15px; }
+        .fixed-expense-icon { font-size: 2.5rem; }
+        .fixed-expense-info { flex: 1; }
+        .fixed-expense-name { font-weight: 600; font-size: 1.1rem; }
+        .fixed-expense-cycle { font-size: 0.8rem; color: var(--text-light); }
+        .fixed-expense-amount { font-size: 1.5rem; font-weight: 700; color: var(--danger); }
+        .fixed-expense-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+        .fixed-expense-form input, .fixed-expense-form select { padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; }
+        .fixed-expense-history { margin-top: 15px; padding-top: 15px; border-top: 1px dashed var(--border); }
+        .history-item { display: flex; justify-content: space-between; padding: 8px 0; font-size: 0.85rem; border-bottom: 1px dashed var(--border); }
+        .history-item:last-child { border-bottom: none; }
+
+        /* Loading overlay */
+        .loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.9); z-index: 3000; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 20px; }
+        .loading-spinner { width: 50px; height: 50px; border: 4px solid #e2e8f0; border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { color: var(--text-light); font-size: 1rem; }
+        .loading-overlay.hidden { display: none; }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .toolbar-btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+        .toolbar-btn:hover { transform: translateY(-1px); }
+        .toolbar-btn-export { background: #10b981; color: white; }
+        .toolbar-btn-import { background: #f59e0b; color: white; }
+        .toolbar-btn-import input { display: none; }
+
+        /* Backup Info */
+        .backup-info { background: #f8fafc; border-radius: 10px; padding: 15px; margin-bottom: 15px; font-size: 0.9rem; }
+        .backup-info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+        .backup-info-row:last-child { border-bottom: none; }
+        .backup-info-label { color: var(--text-light); }
+        .backup-info-value { font-weight: 600; }
+
+        /* Loan Section */
+        .loan-card { background: #f8fafc; border-radius: 12px; padding: 20px; margin-bottom: 15px; border: 1px solid var(--border); }
+        .loan-card.car { border-left: 4px solid #3b82f6; }
+        .loan-card.house { border-left: 4px solid #10b981; }
+        .loan-card.credit { border-left: 4px solid #f59e0b; }
+        .loan-header { display: flex; align-items: center; gap: 15px; margin-bottom: 15px; }
+        .loan-icon { font-size: 2.5rem; }
+        .loan-info { flex: 1; }
+        .loan-name { font-weight: 600; font-size: 1.1rem; }
+        .loan-status { font-size: 0.8rem; color: var(--text-light); }
+        .loan-amount { font-size: 1.5rem; font-weight: 700; }
+        .loan-progress { height: 10px; background: var(--border); border-radius: 5px; margin: 15px 0; overflow: hidden; }
+        .loan-progress-fill { height: 100%; border-radius: 5px; transition: width 0.5s ease; }
+        .loan-progress-fill.car { background: #3b82f6; }
+        .loan-progress-fill.house { background: #10b981; }
+        .loan-progress-fill.credit { background: #f59e0b; }
+        .loan-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 15px; }
+        .loan-stat { background: white; padding: 10px; border-radius: 8px; text-align: center; }
+        .loan-stat-label { font-size: 0.75rem; color: var(--text-light); }
+        .loan-stat-value { font-size: 1rem; font-weight: 600; }
+        .loan-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+        .loan-form input, .loan-form select { padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; }
+        .repayment-advice { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border-radius: 12px; padding: 20px; margin-top: 20px; border-left: 4px solid #3b82f6; }
+        .repayment-advice h4 { margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+        .advice-item { padding: 12px 0; border-bottom: 1px dashed var(--border); }
+        .advice-item:last-child { border-bottom: none; }
+        .advice-item-title { font-weight: 600; margin-bottom: 5px; display: flex; align-items: center; gap: 8px; }
+        .advice-item-content { font-size: 0.9rem; color: var(--text-light); }
+        .upcoming-payment { background: #fef3c7; border-radius: 10px; padding: 15px; margin-top: 15px; display: flex; align-items: center; gap: 12px; }
+        .upcoming-payment.soon { background: #fee2e2; }
+    </style>
+</head>
+<body>
+    <!-- 登录界面 -->
+    <div class="login-screen" id="loginScreen">
+        <div class="login-box">
+            <div class="icon-lock" id="loginIcon">🔐</div>
+            <h2 id="loginTitle">创建账号</h2>
+            <p id="loginDesc">设置密码保护您的财务隐私</p>
+            <div class="login-error" id="loginError"></div>
+
+            <!-- 选择已有账号 -->
+            <select id="accountSelect" onchange="onAccountChange()" style="display:none; width:100%; padding:12px; margin-bottom:12px; border:2px solid var(--border); border-radius:10px; font-size:1rem;">
+            </select>
+
+            <input type="text" id="accountNameInput" placeholder="输入账号名称" maxlength="10" style="display:none;">
+            <input type="password" id="passwordInput" placeholder="设置密码（4-20位）" maxlength="20">
+            <input type="password" id="passwordInput2" placeholder="确认密码" maxlength="20" style="display:none;">
+            <button id="loginBtn" onclick="handleLogin()">注册</button>
+            <div class="toggle-mode" id="toggleMode"></div>
+        </div>
+    </div>
+
+    <!-- Storage Status -->
+    <div class="storage-status">
+        <span class="storage-dot"></span>
+        <span id="storageText">本地存储</span>
+    </div>
+
+    <header>
+        <div class="container" style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+                <h1>💰 智能存款与财务管理系统</h1>
+                <p>存款追踪 · 开销分析 · 固定支出 · 利率监控 · 财务建议</p>
+            </div>
+            <button onclick="logout()" style="padding:8px 16px;background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);color:white;border-radius:8px;cursor:pointer;font-size:0.85rem;">登出</button>
+        </div>
+    </header>
+
+        <div class="container">
+        <!-- Toolbar -->
+        <div class="toolbar">
+            <button class="toolbar-btn toolbar-btn-export" onclick="exportData('json')">📥 导出JSON备份</button>
+            <button class="toolbar-btn toolbar-btn-export" onclick="exportData('csv')">📊 导出CSV表格</button>
+            <label class="toolbar-btn toolbar-btn-import">
+                📤 导入数据
+                <input type="file" accept=".json,.csv" onchange="importData(event)">
+            </label>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="grid" style="margin-bottom: 25px;">
+            <div class="stat-box">
+                <div class="stat-label">总存款金额</div>
+                <div class="stat-value" id="totalDeposits">¥0</div>
+            </div>
+            <div class="stat-box warning">
+                <div class="stat-label">本月开销</div>
+                <div class="stat-value" id="monthExpenses">¥0</div>
+            </div>
+            <div class="stat-box success">
+                <div class="stat-label">本月结余</div>
+                <div class="stat-value" id="monthBalance">¥0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">紧急备用金</div>
+                <div class="stat-value" id="emergencyFund">¥0</div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('deposits')">📈 存款管理</button>
+            <button class="tab-btn" onclick="switchTab('expenses')">💸 开销分析</button>
+            <button class="tab-btn" onclick="switchTab('fixed')">🏠 固定支出</button>
+            <button class="tab-btn" onclick="switchTab('rates')">📊 利率看板</button>
+            <button class="tab-btn" onclick="switchTab('advice')">💡 财务建议</button>
+            <button class="tab-btn" onclick="switchTab('backup')">💾 数据备份</button>
+            <button class="tab-btn" onclick="switchTab('loans')">🏦 贷款管理</button>
+        </div>
+
+        <!-- Deposit Management -->
+        <div id="deposits" class="section active">
+            <div class="card">
+                <h2><span class="icon">📈</span> 我的存款</h2>
+                <button class="btn btn-primary" onclick="openModal('addDepositModal')" style="margin-bottom: 15px;">+ 添加新存款</button>
+
+                <div class="alert alert-info">
+                    <div>
+                        <div class="alert-title">💡 到期提醒</div>
+                        <div class="alert-text" id="expiryAlert">暂无即将到期的存款</div>
+                    </div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>存款类型</th>
+                            <th>银行</th>
+                            <th>金额</th>
+                            <th>利率</th>
+                            <th>存入日期</th>
+                            <th>到期日期</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="depositsTable"></tbody>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">📊</span> 存款分布</h2>
+                <div id="depositDistribution" class="chart-container">添加存款后查看分布</div>
+            </div>
+        </div>
+
+        <!-- Expense Analysis -->
+        <div id="expenses" class="section">
+            <div class="card">
+                <h2><span class="icon">💸</span> 日常开销记录</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>日期</label>
+                        <input type="date" id="expenseDate">
+                    </div>
+                    <div class="form-group">
+                        <label>分类</label>
+                        <select id="expenseCategory">
+                            <option value="food">🍔 餐饮</option>
+                            <option value="transport">🚌 交通</option>
+                            <option value="shopping">🛒 购物</option>
+                            <option value="entertainment">🎬 娱乐</option>
+                            <option value="medical">💊 医疗</option>
+                            <option value="education">📚 教育</option>
+                            <option value="housing">🏠 居住</option>
+                            <option value="other">📦 其他</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>金额 (¥)</label>
+                        <input type="number" id="expenseAmount" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>备注</label>
+                        <input type="text" id="expenseNote" placeholder="可选备注">
+                    </div>
+                </div>
+                <button class="btn btn-success" onclick="addExpense()">+ 添加开销</button>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">📊</span> 本月开销分类</h2>
+                <div id="expenseCategories"></div>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">📋</span> 开销记录</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>日期</th>
+                            <th>分类</th>
+                            <th>金额</th>
+                            <th>备注</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expensesTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Fixed Expenses -->
+        <div id="fixed" class="section">
+            <div class="card">
+                <h2><span class="icon">🏠</span> 固定月度支出</h2>
+                <div class="alert alert-info">
+                    <div>
+                        <div class="alert-title">📌 固定支出说明</div>
+                        <div class="alert-text">固定支出是每月固定发生的必要开销，设置预算后可追踪实际缴纳情况</div>
+                    </div>
+                </div>
+                <div id="fixedExpensesList"></div>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">📊</span> 固定支出月度汇总</h2>
+                <div id="fixedExpenseSummary"></div>
+            </div>
+        </div>
+
+        <!-- Rate Board -->
+        <div id="rates" class="section">
+            <div class="card">
+                <h2><span class="icon">📊</span> 贷款市场报价利率 (LPR)</h2>
+                <div id="lprRates" class="rate-grid"></div>
+                <p style="margin-top: 15px; font-size: 0.85rem; color: var(--text-light);">数据来源：全国银行间同业拆借中心 | 更新频率：每月20日</p>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">🏦</span> 主要银行存款利率参考</h2>
+                <div class="alert alert-warning">
+                    <div>
+                        <div class="alert-title">⚠️ 利率参考</div>
+                        <div class="alert-text">以下利率为2024年最新央行基准利率，实际利率以各银行官方公布为准。大额存单利率通常上浮10%-55%。</div>
+                    </div>
+                </div>
+
+                <div class="rate-grid">
+                    <div class="rate-card">
+                        <h4>🏦 活期存款利率</h4>
+                        <div class="rate-row"><span class="rate-name">央行基准</span><span class="rate-value">0.35%</span></div>
+                        <div class="rate-row"><span class="rate-name">大型银行</span><span class="rate-value">0.30%</span></div>
+                        <div class="rate-row"><span class="rate-name">股份制银行</span><span class="rate-value">0.30%-0.35%</span></div>
+                    </div>
+                    <div class="rate-card">
+                        <h4>📅 定期存款利率 (整存整取)</h4>
+                        <div class="rate-row"><span class="rate-name">3个月</span><span class="rate-value">1.10%</span></div>
+                        <div class="rate-row"><span class="rate-name">6个月</span><span class="rate-value">1.30%</span></div>
+                        <div class="rate-row"><span class="rate-name">1年期</span><span class="rate-value">1.50%</span></div>
+                        <div class="rate-row"><span class="rate-name">2年期</span><span class="rate-value">1.70%</span></div>
+                        <div class="rate-row"><span class="rate-name">3年期</span><span class="rate-value">2.00%</span></div>
+                        <div class="rate-row"><span class="rate-name">5年期</span><span class="rate-value">2.10%</span></div>
+                    </div>
+                    <div class="rate-card">
+                        <h4>💎 大额存单利率 (20万起)</h4>
+                        <div class="rate-row"><span class="rate-name">3个月</span><span class="rate-value">1.60%-1.90%</span></div>
+                        <div class="rate-row"><span class="rate-name">6个月</span><span class="rate-value">1.80%-2.10%</span></div>
+                        <div class="rate-row"><span class="rate-name">1年期</span><span class="rate-value">2.00%-2.30%</span></div>
+                        <div class="rate-row"><span class="rate-name">3年期</span><span class="rate-value">2.50%-3.00%</span></div>
+                    </div>
+                    <div class="rate-card">
+                        <h4>🏛️ Shibor利率 (参考)</h4>
+                        <div class="rate-row"><span class="rate-name">隔夜</span><span class="rate-value">1.72%</span></div>
+                        <div class="rate-row"><span class="rate-name">1周</span><span class="rate-value">1.80%</span></div>
+                        <div class="rate-row"><span class="rate-name">1月</span><span class="rate-value">1.90%</span></div>
+                        <div class="rate-row"><span class="rate-name">3月</span><span class="rate-value">2.00%</span></div>
+                        <div class="rate-row"><span class="rate-name">1年</span><span class="rate-value">2.25%</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Financial Advice -->
+        <div id="advice" class="section">
+            <div class="card">
+                <h2><span class="icon">💡</span> 个性化财务建议</h2>
+                <div id="financialAdvice"></div>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">🛡️</span> 抗风险能力评估</h2>
+                <div id="riskAssessment"></div>
+            </div>
+        </div>
+
+        <!-- Loan Management Section -->
+        <div id="loans" class="section">
+            <div class="card">
+                <h2><span class="icon">🏦</span> 贷款总览</h2>
+                <div id="loanOverview"></div>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">🚗</span> 车辆贷款</h2>
+                <div class="loan-card car" id="carLoanCard">
+                    <div class="loan-header">
+                        <div class="loan-icon">🚗</div>
+                        <div class="loan-info">
+                            <div class="loan-name">车辆贷款</div>
+                            <div class="loan-status" id="carLoanStatus">未添加贷款</div>
+                        </div>
+                        <div class="loan-amount" id="carLoanTotal" style="color:#3b82f6;">¥0</div>
+                    </div>
+                    <div id="carLoanDetails"></div>
+                </div>
+                <div class="loan-form" id="carLoanForm">
+                    <input type="number" id="carTotalAmount" placeholder="贷款总额">
+                    <input type="number" id="carLoanAmount" placeholder="贷款本金">
+                    <input type="number" id="carAnnualRate" placeholder="年利率(%)" step="0.01">
+                    <input type="number" id="carTermMonths" placeholder="期限(月)">
+                    <input type="number" id="carRepaymentDay" placeholder="还款日(1-28)" min="1" max="28" value="5">
+                    <select id="carRepaymentMethod">
+                        <option value="equalPrincipal">等额本金</option>
+                        <option value="equalPayment">等额本息</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" onclick="saveCarLoan()" style="margin-top:10px;">保存车辆贷款</button>
+                <button class="btn btn-success" onclick="recordCarRepayment()" style="margin-top:10px;margin-left:10px;" id="carRepayBtn" disabled>记录还款</button>
+                <button class="btn btn-danger" onclick="deleteCarLoan()" style="margin-top:10px;margin-left:10px;" id="carDeleteBtn" disabled>删除贷款</button>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">🏠</span> 房屋贷款</h2>
+                <div class="loan-card house" id="houseLoanCard">
+                    <div class="loan-header">
+                        <div class="loan-icon">🏠</div>
+                        <div class="loan-info">
+                            <div class="loan-name">房屋贷款</div>
+                            <div class="loan-status" id="houseLoanStatus">未添加贷款</div>
+                        </div>
+                        <div class="loan-amount" id="houseLoanTotal" style="color:#10b981;">¥0</div>
+                    </div>
+                    <div id="houseLoanDetails"></div>
+                </div>
+                <div class="loan-form" id="houseLoanForm">
+                    <input type="number" id="houseTotalAmount" placeholder="贷款总额">
+                    <input type="number" id="houseLoanAmount" placeholder="贷款本金">
+                    <input type="number" id="houseAnnualRate" placeholder="年利率(%)" step="0.01">
+                    <input type="number" id="houseTermMonths" placeholder="期限(月)">
+                    <input type="number" id="houseRepaymentDay" placeholder="还款日(1-28)" min="1" max="28" value="5">
+                    <select id="houseRepaymentMethod">
+                        <option value="equalPrincipal">等额本金</option>
+                        <option value="equalPayment">等额本息</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" onclick="saveHouseLoan()" style="margin-top:10px;">保存房屋贷款</button>
+                <button class="btn btn-success" onclick="recordHouseRepayment()" style="margin-top:10px;margin-left:10px;" id="houseRepayBtn" disabled>记录还款</button>
+                <button class="btn btn-danger" onclick="deleteHouseLoan()" style="margin-top:10px;margin-left:10px;" id="houseDeleteBtn" disabled>删除贷款</button>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">💳</span> 信用卡贷款/分期</h2>
+                <div class="loan-card credit" id="creditLoanCard">
+                    <div class="loan-header">
+                        <div class="loan-icon">💳</div>
+                        <div class="loan-info">
+                            <div class="loan-name">信用卡分期/透支</div>
+                            <div class="loan-status" id="creditLoanStatus">未添加记录</div>
+                        </div>
+                        <div class="loan-amount" id="creditLoanTotal" style="color:#f59e0b;">¥0</div>
+                    </div>
+                    <div id="creditLoanDetails"></div>
+                </div>
+                <div class="loan-form" id="creditLoanForm">
+                    <input type="number" id="creditAmount" placeholder="当前欠款/分期本金">
+                    <input type="number" id="creditAnnualRate" placeholder="年利率(%)" step="0.01" value="18">
+                    <input type="number" id="creditMonthlyRate" placeholder="月手续费率(%)" step="0.01" value="0.72">
+                    <input type="number" id="creditTermMonths" placeholder="分期期数">
+                    <input type="number" id="creditRepaymentDay" placeholder="还款日(1-28)" min="1" max="28" value="5">
+                </div>
+                <button class="btn btn-primary" onclick="saveCreditLoan()" style="margin-top:10px;">保存信用卡分期</button>
+                <button class="btn btn-success" onclick="recordCreditRepayment()" style="margin-top:10px;margin-left:10px;" id="creditRepayBtn" disabled>记录还款</button>
+                <button class="btn btn-danger" onclick="deleteCreditLoan()" style="margin-top:10px;margin-left:10px;" id="creditDeleteBtn" disabled>删除记录</button>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">💡</span> 智能还款建议</h2>
+                <div id="loanAdvice"></div>
+            </div>
+
+            <div class="card">
+                <h2><span class="icon">📊</span> 还款日程表</h2>
+                <div id="repaymentSchedule"></div>
+            </div>
+        </div>
+
+        <!-- Backup Section -->
+        <div id="backup" class="section">
+            <div class="card">
+                <h2><span class="icon">💾</span> 数据备份与恢复</h2>
+                <div class="alert alert-info">
+                    <div>
+                        <div class="alert-title">📌 备份说明</div>
+                        <div class="alert-text">定期导出数据可以防止意外数据丢失。建议每周或每月备份一次重要财务数据。</div>
+                    </div>
+                </div>
+
+                <div class="backup-info" id="backupInfo">
+                    <div class="backup-info-row">
+                        <span class="backup-info-label">存款记录</span>
+                        <span class="backup-info-value" id="depositCount">0 条</span>
+                    </div>
+                    <div class="backup-info-row">
+                        <span class="backup-info-label">开销记录</span>
+                        <span class="backup-info-value" id="expenseCount">0 条</span>
+                    </div>
+                    <div class="backup-info-row">
+                        <span class="backup-info-label">固定支出配置</span>
+                        <span class="backup-info-value" id="fixedCount">0 项</span>
+                    </div>
+                    <div class="backup-info-row">
+                        <span class="backup-info-label">数据更新时间</span>
+                        <span class="backup-info-value" id="lastUpdate">-</span>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>月收入设置</label>
+                        <input type="number" id="monthlyIncomeInput" value="8000" onchange="updateMonthlyIncome(this.value)">
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px;">
+                    <button class="btn btn-primary" onclick="exportData('json')">📥 导出JSON备份</button>
+                    <button class="btn btn-success" onclick="exportData('csv')">📊 导出CSV表格</button>
+                    <label class="btn btn-warning" style="background: #f59e0b; color: white; cursor: pointer;">
+                        📤 从文件导入
+                        <input type="file" accept=".json,.csv" onchange="importData(event)" style="display: none;">
+                    </label>
+                </div>
+
+                <div class="alert alert-warning" style="margin-top: 20px;">
+                    <div>
+                        <div class="alert-title">⚠️ 重要提示</div>
+                        <div class="alert-text">
+                            • 导入JSON会覆盖现有所有数据，请谨慎操作<br>
+                            • 清空数据后无法恢复，请先导出备份
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn btn-danger" onclick="clearAllData()" style="margin-top: 20px;">🗑️ 清空所有数据</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Deposit Modal -->
+    <div class="modal-overlay" id="addDepositModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>添加新存款</h3>
+                <button class="modal-close" onclick="closeModal('addDepositModal')">×</button>
+            </div>
+            <form onsubmit="addDeposit(event)">
+                <div class="form-group">
+                    <label>存款类型 *</label>
+                    <select id="depositType" required>
+                        <option value="demand">活期存款</option>
+                        <option value="time">定期存款</option>
+                        <option value="cd">大额存单</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>银行名称 *</label>
+                    <input type="text" id="depositBank" required placeholder="如：工商银行">
+                </div>
+                <div class="form-group">
+                    <label>存款金额 (¥) *</label>
+                    <input type="number" id="depositAmount" required step="0.01" min="0">
+                </div>
+                <div class="form-group">
+                    <label>年利率 (%) *</label>
+                    <input type="number" id="depositRate" required step="0.001" min="0" max="20">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>存入日期 *</label>
+                        <input type="date" id="depositStartDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label>到期日期</label>
+                        <input type="date" id="depositEndDate">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>备注</label>
+                    <input type="text" id="depositNote" placeholder="可选备注">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">确认添加</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">操作成功</div>
+
+    <script>
+        // ==================== 登录系统（多账号版） ====================
+        let isFirstLogin = false;
+        let loginMode = 'set'; // 'set'=注册, 'login'=登录, 'change'=修改密码
+        let currentUserId = null;
+
+        // 获取所有账号
+        function getAccounts() {
+            return JSON.parse(localStorage.getItem('appAccounts') || '[]');
+        }
+
+        // 保存账号列表
+        function saveAccounts(accounts) {
+            localStorage.setItem('appAccounts', JSON.stringify(accounts));
+        }
+
+        // 初始化登录界面
+        function initLogin() {
+            const accounts = getAccounts();
+            isFirstLogin = accounts.length === 0;
+            const loginScreen = document.getElementById('loginScreen');
+            const loginTitle = document.getElementById('loginTitle');
+            const loginDesc = document.getElementById('loginDesc');
+            const loginIcon = document.getElementById('loginIcon');
+            const passwordInput = document.getElementById('passwordInput');
+            const passwordInput2 = document.getElementById('passwordInput2');
+            const loginBtn = document.getElementById('loginBtn');
+            const toggleMode = document.getElementById('toggleMode');
+            const loginError = document.getElementById('loginError');
+            const accountSelect = document.getElementById('accountSelect');
+            const accountNameInput = document.getElementById('accountNameInput');
+
+            loginError.style.display = 'none';
+            passwordInput.value = '';
+            passwordInput2.value = '';
+            accountNameInput.value = '';
+            accountSelect.innerHTML = '';
+
+            if (isFirstLogin) {
+                // 首次使用，注册第一个账号
+                loginMode = 'set';
+                loginIcon.textContent = '🔐';
+                loginTitle.textContent = '创建账号';
+                loginDesc.textContent = '设置密码保护您的财务隐私';
+                accountNameInput.style.display = 'block';
+                accountSelect.style.display = 'none';
+                passwordInput.placeholder = '设置密码（4-20位）';
+                passwordInput2.style.display = 'block';
+                passwordInput2.placeholder = '确认密码';
+                loginBtn.textContent = '注册';
+                toggleMode.innerHTML = '';
+            } else {
+                // 已有账号，选择账号登录
+                loginMode = 'login';
+                loginIcon.textContent = '👤';
+                loginTitle.textContent = '选择账号';
+                loginDesc.textContent = '请选择账号并输入密码';
+                accountNameInput.style.display = 'none';
+                accountSelect.style.display = 'block';
+                passwordInput.placeholder = '输入密码';
+                passwordInput2.style.display = 'none';
+                loginBtn.textContent = '解锁';
+
+                // 填充账号下拉框
+                accounts.forEach((acc, i) => {
+                    const option = document.createElement('option');
+                    option.value = acc.id;
+                    option.textContent = acc.name + ' ' + (i === 0 ? '（默认）' : '');
+                    accountSelect.appendChild(option);
+                });
+                currentUserId = accounts[0].id;
+
+                toggleMode.innerHTML = '<a onclick="showAddAccount()">+ 添加新账号</a>　<a onclick="showChangePassword()">修改密码</a>';
+            }
+        }
+
+        // 切换账号选择
+        function onAccountChange() {
+            currentUserId = parseInt(document.getElementById('accountSelect').value);
+        }
+
+        // 显示添加账号
+        function showAddAccount() {
+            loginMode = 'set';
+            const loginTitle = document.getElementById('loginTitle');
+            const loginDesc = document.getElementById('loginDesc');
+            const loginIcon = document.getElementById('loginIcon');
+            const passwordInput = document.getElementById('passwordInput');
+            const passwordInput2 = document.getElementById('passwordInput2');
+            const loginBtn = document.getElementById('loginBtn');
+            const toggleMode = document.getElementById('toggleMode');
+            const accountSelect = document.getElementById('accountSelect');
+            const accountNameInput = document.getElementById('accountNameInput');
+
+            loginIcon.textContent = '➕';
+            loginTitle.textContent = '添加账号';
+            loginDesc.textContent = '为家人添加新账号';
+            accountNameInput.style.display = 'block';
+            accountSelect.style.display = 'none';
+            passwordInput.placeholder = '设置密码（4-20位）';
+            passwordInput2.style.display = 'block';
+            passwordInput2.placeholder = '确认密码';
+            loginBtn.textContent = '添加';
+            toggleMode.innerHTML = '<a onclick="initLogin()">返回账号列表</a>';
+        }
+
+        function handleLogin() {
+            const passwordInput = document.getElementById('passwordInput');
+            const passwordInput2 = document.getElementById('passwordInput2');
+            const loginError = document.getElementById('loginError');
+            const accountNameInput = document.getElementById('accountNameInput');
+            const accountSelect = document.getElementById('accountSelect');
+            const pwd = passwordInput.value;
+            const pwd2 = passwordInput2.value;
+
+            loginError.style.display = 'none';
+
+            if (loginMode === 'set') {
+                // 注册/添加账号
+                const name = accountNameInput.value.trim() || '用户';
+                if (name.length < 1 || name.length > 10) {
+                    loginError.textContent = '⚠️ 账号名称需1-10个字';
+                    loginError.style.display = 'block';
+                    return;
+                }
+                if (pwd.length < 4 || pwd.length > 20) {
+                    loginError.textContent = '⚠️ 密码长度需为4-20位';
+                    loginError.style.display = 'block';
+                    return;
+                }
+                if (pwd !== pwd2) {
+                    loginError.textContent = '⚠️ 两次密码不一致';
+                    loginError.style.display = 'block';
+                    return;
+                }
+                const accounts = getAccounts();
+                const newAccount = { id: Date.now(), name: name, password: pwd };
+                accounts.push(newAccount);
+                saveAccounts(accounts);
+                currentUserId = newAccount.id;
+                localStorage.setItem('currentUserId', currentUserId.toString());
+                unlockApp();
+                showToast('✅ ' + name + ' 注册成功！');
+            } else if (loginMode === 'login') {
+                // 登录验证
+                const userId = parseInt(accountSelect.value);
+                const accounts = getAccounts();
+                const account = accounts.find(a => a.id === userId);
+                if (!account || pwd !== account.password) {
+                    loginError.textContent = '⚠️ 密码错误';
+                    loginError.style.display = 'block';
+                    return;
+                }
+                currentUserId = userId;
+                localStorage.setItem('currentUserId', currentUserId.toString());
+                unlockApp();
+                showToast('👋 欢迎，' + account.name + '！');
+            } else if (loginMode === 'change') {
+                // 修改密码
+                const accountSelectVal = document.getElementById('accountSelect').value;
+                let userId = localStorage.getItem('currentUserId') ? parseInt(localStorage.getItem('currentUserId')) : null;
+                if (!userId && accountSelectVal) {
+                    userId = parseInt(accountSelectVal);
+                }
+                if (!userId) {
+                    loginError.textContent = '⚠️ 请先选择账号';
+                    loginError.style.display = 'block';
+                    return;
+                }
+                if (pwd.length < 4 || pwd.length > 20) {
+                    loginError.textContent = '⚠️ 新密码长度需为4-20位';
+                    loginError.style.display = 'block';
+                    return;
+                }
+                if (pwd !== pwd2) {
+                    loginError.textContent = '⚠️ 两次密码不一致';
+                    loginError.style.display = 'block';
+                    return;
+                }
+                const accounts = getAccounts();
+                const idx = accounts.findIndex(a => a.id === userId);
+                if (idx >= 0) {
+                    accounts[idx].password = pwd;
+                    saveAccounts(accounts);
+                }
+                showToast('✅ 密码修改成功！');
+                loginMode = 'login';
+                initLogin();
+            }
+        }
+
+        function unlockApp() {
+            document.getElementById('loginScreen').classList.add('hidden');
+        }
+
+        function showChangePassword() {
+            loginMode = 'change';
+            const accounts = getAccounts();
+            const loginTitle = document.getElementById('loginTitle');
+            const loginDesc = document.getElementById('loginDesc');
+            const loginIcon = document.getElementById('loginIcon');
+            const passwordInput = document.getElementById('passwordInput');
+            const passwordInput2 = document.getElementById('passwordInput2');
+            const loginBtn = document.getElementById('loginBtn');
+            const toggleMode = document.getElementById('toggleMode');
+            const loginError = document.getElementById('loginError');
+            const accountSelect = document.getElementById('accountSelect');
+            const accountNameInput = document.getElementById('accountNameInput');
+
+            loginError.style.display = 'none';
+            passwordInput.value = '';
+            passwordInput2.value = '';
+
+            // 如果有多个账号，让用户选择
+            if (accounts.length > 1) {
+                accountSelect.style.display = 'block';
+                accountSelect.innerHTML = '';
+                accounts.forEach(acc => {
+                    const option = document.createElement('option');
+                    option.value = acc.id;
+                    option.textContent = acc.name;
+                    accountSelect.appendChild(option);
+                });
+                if (localStorage.getItem('currentUserId')) {
+                    accountSelect.value = localStorage.getItem('currentUserId');
+                }
+            } else {
+                accountSelect.style.display = 'none';
+            }
+            accountNameInput.style.display = 'none';
+
+            loginIcon.textContent = '🔑';
+            loginTitle.textContent = '修改密码';
+            loginDesc.textContent = '为账号设置新密码';
+            passwordInput.placeholder = '新密码（4-20位）';
+            passwordInput2.style.display = 'block';
+            passwordInput2.placeholder = '确认新密码';
+            loginBtn.textContent = '确认修改';
+            toggleMode.innerHTML = '<a onclick="initLogin()">返回</a>';
+        }
+
+        // 回车键登录
+        document.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const loginScreen = document.getElementById('loginScreen');
+                if (!loginScreen.classList.contains('hidden')) {
+                    e.preventDefault(); // 阻止表单提交
+                    handleLogin();
+                }
+            }
+        });
+
+        // 登出功能
+        function logout() {
+            localStorage.removeItem('currentUserId');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            initLogin();
+        }
+
+        // ==================== 数据存储 ====================
+        let deposits = [];
+        let expenses = [];
+        let fixedExpenses = [];
+        let monthlyIncome = 8000;
+        let loans = {
+            car: null,
+            house: null,
+            credit: null
+        };
+
+        // Fixed expense categories config
+        const fixedExpenseCategories = {
+            water: { name: '水费', icon: '💧', cycle: '按季度缴纳', typicalAmount: 150 },
+            electricity: { name: '电费', icon: '⚡', cycle: '按月缴纳', typicalAmount: 200 },
+            gas: { name: '煤气费', icon: '🔥', cycle: '按月缴纳', typicalAmount: 80 },
+            property: { name: '物业管理费', icon: '🏢', cycle: '按月缴纳', typicalAmount: 300 },
+            fuel: { name: '车辆加油费', icon: '🚗', cycle: '按月缴纳', typicalAmount: 600 }
+        };
+
+        // ==================== 本地存储 ====================
+        function saveToLocal() {
+            localStorage.setItem('deposits', JSON.stringify(deposits));
+            localStorage.setItem('expenses', JSON.stringify(expenses));
+            localStorage.setItem('fixedExpenses', JSON.stringify(fixedExpenses));
+            localStorage.setItem('monthlyIncome', monthlyIncome.toString());
+            localStorage.setItem('loans', JSON.stringify(loans));
+            localStorage.setItem('lastUpdate', new Date().toLocaleString('zh-CN'));
+            updateBackupInfo();
+        }
+
+        function loadFromLocal() {
+            deposits = JSON.parse(localStorage.getItem('deposits') || '[]');
+            expenses = JSON.parse(localStorage.getItem('expenses') || '[]');
+            fixedExpenses = JSON.parse(localStorage.getItem('fixedExpenses') || '[]');
+            monthlyIncome = parseFloat(localStorage.getItem('monthlyIncome') || '8000');
+            loans = JSON.parse(localStorage.getItem('loans') || '{"car":null,"house":null,"credit":null}');
+        }
+
+        // ==================== 初始化 ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            initLogin(); // 初始化登录界面
+            loadFromLocal();
+
+            // 初始化固定支出
+            if (fixedExpenses.length === 0) {
+                Object.keys(fixedExpenseCategories).forEach(key => {
+                    fixedExpenses.push({
+                        key: key,
+                        budget: fixedExpenseCategories[key].typicalAmount,
+                        lastPaidDate: null,
+                        lastPaidAmount: 0,
+                        history: []
+                    });
+                });
+            }
+
+            // 设置日期默认值
+            document.getElementById('expenseDate').valueAsDate = new Date();
+            document.getElementById('depositStartDate').valueAsDate = new Date();
+            document.getElementById('monthlyIncomeInput').value = monthlyIncome;
+
+            // 渲染界面
+            renderAll();
+            renderLoans();
+            updateBackupInfo();
+        });
+
+        // ==================== Tab切换 ====================
+        function switchTab(tabId) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // ==================== Modal ====================
+        function openModal(id) { document.getElementById(id).classList.add('show'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+        // ==================== Toast ====================
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        // ==================== 存款操作 ====================
+        function addDeposit(e) {
+            e.preventDefault();
+            const deposit = {
+                id: Date.now(),
+                type: document.getElementById('depositType').value,
+                bank: document.getElementById('depositBank').value,
+                amount: parseFloat(document.getElementById('depositAmount').value),
+                rate: parseFloat(document.getElementById('depositRate').value),
+                startDate: document.getElementById('depositStartDate').value,
+                endDate: document.getElementById('depositEndDate').value || null,
+                note: document.getElementById('depositNote').value
+            };
+            deposits.push(deposit);
+            closeModal('addDepositModal');
+            showToast('存款添加成功！');
+            renderAll();
+            saveToLocal();
+            e.target.reset();
+        }
+
+        function deleteDeposit(id) {
+            deposits = deposits.filter(d => d.id !== id);
+            showToast('已删除');
+            renderAll();
+            saveToLocal();
+        }
+
+        function getTypeBadge(type) {
+            const badges = { demand: '<span class="badge badge-demand">活期</span>', time: '<span class="badge badge-time">定期</span>', cd: '<span class="badge badge-cd">大额存单</span>' };
+            return badges[type] || type;
+        }
+
+        function getTypeName(type) {
+            const names = { demand: '活期存款', time: '定期存款', cd: '大额存单' };
+            return names[type] || type;
+        }
+
+        function isExpiringSoon(endDate) {
+            if (!endDate) return false;
+            const days = (new Date(endDate) - new Date()) / (1000 * 60 * 60 * 24);
+            return days <= 30 && days >= 0;
+        }
+
+        function isExpired(endDate) {
+            if (!endDate) return false;
+            return new Date(endDate) < new Date();
+        }
+
+        // ==================== 开销操作 ====================
+        function addExpense() {
+            const date = document.getElementById('expenseDate').value;
+            const category = document.getElementById('expenseCategory').value;
+            const amount = parseFloat(document.getElementById('expenseAmount').value);
+            const note = document.getElementById('expenseNote').value;
+
+            if (!date || !amount) { alert('请填写日期和金额'); return; }
+
+            expenses.push({ id: Date.now(), date, category, amount, note });
+            showToast('开销添加成功！');
+            document.getElementById('expenseAmount').value = '';
+            document.getElementById('expenseNote').value = '';
+            renderAll();
+            saveToLocal();
+        }
+
+        function deleteExpense(id) {
+            expenses = expenses.filter(e => e.id !== id);
+            showToast('已删除');
+            renderAll();
+            saveToLocal();
+        }
+
+        function getCategoryInfo(cat) {
+            const info = {
+                food: { name: '餐饮', icon: '🍔' }, transport: { name: '交通', icon: '🚌' },
+                shopping: { name: '购物', icon: '🛒' }, entertainment: { name: '娱乐', icon: '🎬' },
+                medical: { name: '医疗', icon: '💊' }, education: { name: '教育', icon: '📚' },
+                housing: { name: '居住', icon: '🏠' }, other: { name: '其他', icon: '📦' }
+            };
+            return info[cat] || { name: cat, icon: '📦' };
+        }
+
+        // ==================== 固定支出 ====================
+        function getFixedExpenseByKey(key) {
+            return fixedExpenses.find(f => f.key === key);
+        }
+
+        function updateFixedBudget(key, budget) {
+            const fe = fixedExpenses.find(f => f.key === key);
+            if (fe) {
+                fe.budget = parseFloat(budget) || 0;
+                renderFixedExpenses();
+                renderStats();
+                saveToLocal();
+            }
+        }
+
+        function recordFixedExpense(key) {
+            const fe = fixedExpenses.find(f => f.key === key);
+            if (!fe) return;
+
+            const amount = parseFloat(prompt(`${fixedExpenseCategories[key].name} - 缴纳金额:`, fe.budget));
+            if (isNaN(amount) || amount <= 0) return;
+
+            const now = new Date();
+            const dateStr = now.toISOString().split('T')[0];
+
+            fe.lastPaidDate = dateStr;
+            fe.lastPaidAmount = amount;
+            fe.history.unshift({ date: dateStr, amount: amount });
+            if (fe.history.length > 12) fe.history = fe.history.slice(0, 12);
+
+            showToast(`${fixedExpenseCategories[key].name}缴纳成功！`);
+            renderFixedExpenses();
+            renderStats();
+            saveToLocal();
+        }
+
+        function getMonthlyFixedTotal() {
+            return fixedExpenses.reduce((sum, fe) => sum + (fe.budget || 0), 0);
+        }
+
+        function getMonthlyFixedPaid() {
+            const now = new Date();
+            const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            return fixedExpenses.reduce((sum, fe) => {
+                if (fe.lastPaidDate && fe.lastPaidDate.startsWith(currentMonth)) {
+                    return sum + fe.lastPaidAmount;
+                }
+                return sum;
+            }, 0);
+        }
+
+        // ==================== 渲染函数 ====================
+        function renderAll() {
+            renderDeposits();
+            renderExpenses();
+            renderFixedExpenses();
+            renderStats();
+            renderAdvice();
+            renderLoans();
+        }
+
+        function renderDeposits() {
+            const tbody = document.getElementById('depositsTable');
+            const total = deposits.reduce((sum, d) => sum + d.amount, 0);
+
+            if (deposits.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-light);padding:30px;">暂无存款记录</td></tr>';
+            } else {
+                tbody.innerHTML = deposits.map(d => {
+                    let status = '';
+                    if (d.type !== 'demand' && d.endDate) {
+                        if (isExpired(d.endDate)) status = '<span class="badge badge-soon">已到期</span>';
+                        else if (isExpiringSoon(d.endDate)) status = '<span class="badge badge-soon">即将到期</span>';
+                        else status = '<span class="badge badge-time">存续中</span>';
+                    } else {
+                        status = '<span class="badge badge-demand">存活期</span>';
+                    }
+                    return `<tr><td>${getTypeBadge(d.type)}</td><td>${d.bank}</td><td class="amount">¥${d.amount.toLocaleString()}</td><td>${d.rate}%</td><td>${d.startDate}</td><td>${d.endDate || '-'}</td><td>${status}</td><td><button class="btn btn-danger btn-sm" onclick="deleteDeposit(${d.id})">删除</button></td></tr>`;
+                }).join('');
+            }
+
+            // Expiry Alert
+            const expiringDeposits = deposits.filter(d => isExpiringSoon(d.endDate));
+            const alertEl = document.getElementById('expiryAlert');
+            if (expiringDeposits.length > 0) {
+                alertEl.innerHTML = expiringDeposits.map(d => `<strong>${d.bank}</strong> ${getTypeName(d.type)} ¥${d.amount.toLocaleString()} 将在 ${d.endDate} 到期`).join('<br>');
+            } else {
+                alertEl.textContent = '暂无即将到期的存款';
+            }
+
+            // Distribution
+            const distEl = document.getElementById('depositDistribution');
+            if (deposits.length > 0) {
+                const byType = {
+                    demand: deposits.filter(d => d.type === 'demand').reduce((s, d) => s + d.amount, 0),
+                    time: deposits.filter(d => d.type === 'time').reduce((s, d) => s + d.amount, 0),
+                    cd: deposits.filter(d => d.type === 'cd').reduce((s, d) => s + d.amount, 0)
+                };
+                distEl.innerHTML = `<div style="display:flex;gap:30px;flex-wrap:wrap;justify-content:center;">
+                    <div style="text-align:center;"><div style="font-size:2rem;">🏦</div><div style="font-weight:600;">活期</div><div style="font-size:1.2rem;color:var(--primary);">¥${byType.demand.toLocaleString()}</div><div style="color:var(--text-light);font-size:0.85rem;">${total > 0 ? (byType.demand/total*100).toFixed(1) : 0}%</div></div>
+                    <div style="text-align:center;"><div style="font-size:2rem;">📅</div><div style="font-weight:600;">定期</div><div style="font-size:1.2rem;color:var(--success);">¥${byType.time.toLocaleString()}</div><div style="color:var(--text-light);font-size:0.85rem;">${total > 0 ? (byType.time/total*100).toFixed(1) : 0}%</div></div>
+                    <div style="text-align:center;"><div style="font-size:2rem;">💎</div><div style="font-weight:600;">大额存单</div><div style="font-size:1.2rem;color:var(--warning);">¥${byType.cd.toLocaleString()}</div><div style="color:var(--text-light);font-size:0.85rem;">${total > 0 ? (byType.cd/total*100).toFixed(1) : 0}%</div></div>
+                </div>`;
+            } else {
+                distEl.textContent = '添加存款后查看分布';
+            }
+        }
+
+        function renderExpenses() {
+            const tbody = document.getElementById('expensesTable');
+            const now = new Date();
+            const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const monthExpenses = expenses.filter(e => e.date.startsWith(currentMonth));
+
+            if (expenses.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-light);padding:30px;">暂无开销记录</td></tr>';
+            } else {
+                tbody.innerHTML = expenses.slice().reverse().map(e => {
+                    const cat = getCategoryInfo(e.category);
+                    return `<tr><td>${e.date}</td><td>${cat.icon} ${cat.name}</td><td class="amount negative">-¥${e.amount.toLocaleString()}</td><td>${e.note || '-'}</td><td><button class="btn btn-danger btn-sm" onclick="deleteExpense(${e.id})">删除</button></td></tr>`;
+                }).join('');
+            }
+
+            // Categories
+            const catContainer = document.getElementById('expenseCategories');
+            const byCategory = {};
+            monthExpenses.forEach(e => { byCategory[e.category] = (byCategory[e.category] || 0) + e.amount; });
+            const totalMonthExpense = monthExpenses.reduce((s, e) => s + e.amount, 0);
+
+            if (Object.keys(byCategory).length > 0) {
+                catContainer.innerHTML = Object.entries(byCategory).sort((a, b) => b[1] - a[1]).map(([cat, amount]) => {
+                    const info = getCategoryInfo(cat);
+                    const pct = totalMonthExpense > 0 ? (amount / totalMonthExpense * 100).toFixed(1) : 0;
+                    return `<div class="expense-category"><div class="category-icon">${info.icon}</div><div class="category-info"><div class="category-name">${info.name}</div><div class="category-bar"><div class="category-bar-fill" style="width:${pct}%;background:${getBarColor(pct)}"></div></div></div><div class="category-amount">¥${amount.toLocaleString()}</div></div>`;
+                }).join('');
+            } else {
+                catContainer.innerHTML = '<p style="text-align:center;color:var(--text-light);padding:30px;">本月暂无开销记录</p>';
+            }
+        }
+
+        function getBarColor(pct) {
+            if (pct > 40) return '#ef4444';
+            if (pct > 25) return '#f59e0b';
+            return '#10b981';
+        }
+
+        function renderFixedExpenses() {
+            const container = document.getElementById('fixedExpensesList');
+            const summaryContainer = document.getElementById('fixedExpenseSummary');
+            const now = new Date();
+            const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+            container.innerHTML = Object.keys(fixedExpenseCategories).map(key => {
+                const cat = fixedExpenseCategories[key];
+                const fe = getFixedExpenseByKey(key);
+                const isPaidThisMonth = fe.lastPaidDate && fe.lastPaidDate.startsWith(currentMonth);
+                return `<div class="fixed-expense-card">
+                    <div class="fixed-expense-header">
+                        <div class="fixed-expense-icon">${cat.icon}</div>
+                        <div class="fixed-expense-info"><div class="fixed-expense-name">${cat.name}</div><div class="fixed-expense-cycle">${cat.cycle}</div></div>
+                        <div class="fixed-expense-amount">¥${fe.budget.toLocaleString()}/月</div>
+                    </div>
+                    <div class="fixed-expense-form">
+                        <input type="number" placeholder="预算金额" value="${fe.budget}" onchange="updateFixedBudget('${key}', this.value)">
+                        <button class="btn ${isPaidThisMonth ? 'btn-success' : 'btn-primary'} btn-sm" onclick="recordFixedExpense('${key}')">${isPaidThisMonth ? '✓ 已缴纳' : '记录缴纳'}</button>
+                    </div>
+                    ${fe.history.length > 0 ? `<div class="fixed-expense-history"><div style="font-size:0.85rem;color:var(--text-light);margin-bottom:8px;">最近缴费记录：</div>${fe.history.slice(0, 5).map(h => `<div class="history-item"><span>${h.date}</span><span style="font-weight:600;color:var(--danger);">-¥${h.amount.toLocaleString()}</span></div>`).join('')}</div>` : ''}
+                </div>`;
+            }).join('');
+
+            const totalMonthly = getMonthlyFixedTotal();
+            const totalPaid = getMonthlyFixedPaid();
+            const totalPending = totalMonthly - totalPaid;
+
+            summaryContainer.innerHTML = `<div class="grid">
+                <div class="stat-box"><div class="stat-label">月度固定支出预算</div><div class="stat-value" style="color:var(--danger);">¥${totalMonthly.toLocaleString()}</div></div>
+                <div class="stat-box success"><div class="stat-label">本月已缴纳</div><div class="stat-value">¥${totalPaid.toLocaleString()}</div></div>
+                <div class="stat-box warning"><div class="stat-label">本月待缴纳</div><div class="stat-value" style="color:${totalPending > 0 ? 'var(--warning)' : 'var(--success)'};">¥${totalPending.toLocaleString()}</div></div>
+            </div>`;
+        }
+
+        function renderStats() {
+            const now = new Date();
+            const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const totalDeposits = deposits.reduce((s, d) => s + d.amount, 0);
+            const monthExpense = expenses.filter(e => e.date.startsWith(currentMonth)).reduce((s, e) => s + e.amount, 0);
+            const monthlyFixedTotal = getMonthlyFixedTotal();
+            const totalMonthExpense = monthExpense + monthlyFixedTotal;
+            const balance = monthlyIncome - totalMonthExpense;
+            const avgMonthlyExpense = totalMonthExpense > 0 ? totalMonthExpense : 3000;
+            const emergencyTarget = avgMonthlyExpense * 6;
+
+            document.getElementById('totalDeposits').textContent = `¥${totalDeposits.toLocaleString()}`;
+            document.getElementById('monthExpenses').textContent = `¥${totalMonthExpense.toLocaleString()}`;
+            document.getElementById('monthBalance').textContent = `¥${balance.toLocaleString()}`;
+            document.getElementById('monthBalance').style.color = balance >= 0 ? 'var(--success)' : 'var(--danger)';
+            document.getElementById('emergencyFund').textContent = `${Math.min(100, (totalDeposits / emergencyTarget * 100)).toFixed(0)}%`;
+        }
+
+        function renderAdvice() {
+            const adviceEl = document.getElementById('financialAdvice');
+            const riskEl = document.getElementById('riskAssessment');
+            const now = new Date();
+            const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const totalDeposits = deposits.reduce((s, d) => s + d.amount, 0);
+            const monthExpense = expenses.filter(e => e.date.startsWith(currentMonth)).reduce((s, e) => s + e.amount, 0);
+            const monthlyFixedTotal = getMonthlyFixedTotal();
+            const totalMonthExpense = monthExpense + monthlyFixedTotal;
+            const balance = monthlyIncome - totalMonthExpense;
+            const savingsRate = monthlyIncome > 0 ? ((monthlyIncome - totalMonthExpense) / monthlyIncome * 100) : 0;
+            const adviceList = [];
+
+            if (savingsRate < 10) adviceList.push({ title: '⚠️ 储蓄率偏低', type: 'warning', content: `当前储蓄率仅${savingsRate.toFixed(1)}%，建议将储蓄率提高到至少20%-30%。` });
+            else if (savingsRate >= 20) adviceList.push({ title: '✅ 储蓄习惯良好', type: 'success', content: `当前储蓄率${savingsRate.toFixed(1)}%，继续保持。` });
+
+            if (monthlyFixedTotal > 0) {
+                const fixedRatio = monthlyIncome > 0 ? (monthlyFixedTotal / monthlyIncome * 100).toFixed(1) : 0;
+                if (fixedRatio > 50) adviceList.push({ title: '⚠️ 固定支出占比过高', type: 'warning', content: `固定支出占月收入的${fixedRatio}%，可支配空间较小。` });
+            }
+
+            const avgMonthlyExpense = totalMonthExpense > 0 ? totalMonthExpense : 3000;
+            const emergencyTarget = avgMonthlyExpense * 6;
+            if (totalDeposits < emergencyTarget) adviceList.push({ title: '🛡️ 紧急备用金不足', type: 'warning', content: `建议储备${emergencyTarget.toLocaleString()}元作为紧急备用金。` });
+            else adviceList.push({ title: '✅ 紧急备用金充足', type: 'success', content: `已储备${totalDeposits.toLocaleString()}元，财务抗风险能力较强。` });
+
+            adviceEl.innerHTML = adviceList.map(a => `<div class="advice-card"><h4>${a.title}</h4><p>${a.content}</p></div>`).join('');
+
+            // Risk Assessment
+            let riskScore = 0;
+            if (savingsRate >= 30) riskScore += 30;
+            else if (savingsRate >= 20) riskScore += 20;
+            else if (savingsRate >= 10) riskScore += 10;
+            if (totalDeposits >= emergencyTarget * 2) riskScore += 40;
+            else if (totalDeposits >= emergencyTarget) riskScore += 25;
+            else if (totalDeposits >= avgMonthlyExpense * 3) riskScore += 15;
+            if (deposits.length >= 5) riskScore += 15;
+            else if (deposits.length >= 3) riskScore += 10;
+            else if (deposits.length >= 1) riskScore += 5;
+            riskScore += 15;
+
+            let riskLevel = '弱', riskColor = 'var(--danger)';
+            if (riskScore >= 80) { riskLevel = '强'; riskColor = 'var(--success)'; }
+            else if (riskScore >= 60) { riskLevel = '中上'; riskColor = '#10b981'; }
+            else if (riskScore >= 40) { riskLevel = '中等'; riskColor = 'var(--warning)'; }
+
+            riskEl.innerHTML = `<div style="text-align:center;padding:30px;"><div style="font-size:4rem;font-weight:700;color:${riskColor}">${riskScore}分</div><div style="font-size:1.5rem;margin-top:10px;">抗风险能力：<strong style="color:${riskColor}">${riskLevel}</strong></div></div>
+                <div style="margin-top:20px;">
+                    <div class="summary-row"><span class="summary-label">每月收入</span><span class="summary-value">¥${monthlyIncome.toLocaleString()}</span></div>
+                    <div class="summary-row"><span class="summary-label">固定支出预算</span><span class="summary-value">-¥${monthlyFixedTotal.toLocaleString()}/月</span></div>
+                    <div class="summary-row"><span class="summary-label">本月可变开销</span><span class="summary-value" style="color:var(--danger)">-¥${monthExpense.toLocaleString()}</span></div>
+                    <div class="summary-row"><span class="summary-label">本月总支出</span><span class="summary-value" style="color:var(--danger)">-¥${totalMonthExpense.toLocaleString()}</span></div>
+                    <div class="summary-row"><span class="summary-label">本月结余</span><span class="summary-value" style="color:${balance >= 0 ? 'var(--success)' : 'var(--danger)'}">¥${balance.toLocaleString()}</span></div>
+                    <div class="summary-row"><span class="summary-label">储蓄率</span><span class="summary-value">${savingsRate.toFixed(1)}%</span></div>
+                    <div class="summary-row"><span class="summary-label">紧急备用金目标</span><span class="summary-value">¥${emergencyTarget.toLocaleString()}</span></div>
+                    <div class="summary-row"><span class="summary-label">当前紧急储备</span><span class="summary-value" style="color:${totalDeposits >= emergencyTarget ? 'var(--success)' : 'var(--warning)'}">¥${totalDeposits.toLocaleString()}</span></div>
+                </div>`;
+        }
+
+        // ==================== 贷款管理 ====================
+        function calculateMonthlyPayment(principal, annualRate, months, method) {
+            if (!principal || !months) return 0;
+            const monthlyRate = annualRate / 100 / 12;
+            if (monthlyRate === 0) return principal / months;
+
+            if (method === 'equalPrincipal') {
+                // 等额本金: 每月还固定本金，利息递减
+                return principal / months;
+            } else {
+                // 等额本息: 每月还款额固定
+                return principal * (monthlyRate * Math.pow(1 + monthlyRate, months)) / (Math.pow(1 + monthlyRate, months) - 1);
+            }
+        }
+
+        function calculateTotalInterest(principal, annualRate, months, method) {
+            const monthlyPayment = calculateMonthlyPayment(principal, annualRate, months, method);
+            const totalPaid = monthlyPayment * months;
+            return totalPaid - principal;
+        }
+
+        function getUpcomingPayment(loan, type) {
+            if (!loan) return null;
+            const today = new Date();
+            const currentDay = today.getDate();
+            const repaymentDay = loan.repaymentDay || 5;
+
+            // 计算下次还款日
+            let nextPaymentDate;
+            if (currentDay < repaymentDay) {
+                nextPaymentDate = new Date(today.getFullYear(), today.getMonth(), repaymentDay);
+            } else {
+                nextPaymentDate = new Date(today.getFullYear(), today.getMonth() + 1, repaymentDay);
+            }
+
+            // 计算已还期数
+            const startDate = new Date(loan.startDate);
+            const monthsPassed = (today.getFullYear() - startDate.getFullYear()) * 12 + (today.getMonth() - startDate.getMonth());
+            const paidMonths = Math.min(loan.paidMonths || 0, loan.termMonths);
+
+            // 计算剩余本金
+            let remainingPrincipal = loan.loanAmount;
+            if (loan.repaymentMethod === 'equalPrincipal') {
+                remainingPrincipal = loan.loanAmount - (loan.loanAmount / loan.termMonths) * paidMonths;
+            } else {
+                // 等额本息方式粗略估算
+                const totalInterest = calculateTotalInterest(loan.loanAmount, loan.annualRate, loan.termMonths, loan.repaymentMethod);
+                const totalPaid = loan.loanAmount + totalInterest;
+                remainingPrincipal = totalPaid - (loan.monthlyPayment * paidMonths);
+            }
+
+            return {
+                date: nextPaymentDate,
+                daysUntil: Math.ceil((nextPaymentDate - today) / (1000 * 60 * 60 * 24)),
+                monthlyPayment: loan.monthlyPayment,
+                remainingPrincipal: Math.max(0, remainingPrincipal),
+                type: type
+            };
+        }
+
+        function renderLoans() {
+            renderLoanOverview();
+            renderCarLoan();
+            renderHouseLoan();
+            renderCreditLoan();
+            renderLoanAdvice();
+            renderRepaymentSchedule();
+        }
+
+        function renderLoanOverview() {
+            const container = document.getElementById('loanOverview');
+            const totalMonthlyPayment = getTotalMonthlyLoanPayment();
+            const totalDebt = getTotalRemainingDebt();
+
+            container.innerHTML = `<div class="grid">
+                <div class="stat-box warning">
+                    <div class="stat-label">月还款总额</div>
+                    <div class="stat-value" style="color:var(--danger);">¥${totalMonthlyPayment.toLocaleString()}</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">剩余本金总额</div>
+                    <div class="stat-value">¥${totalDebt.toLocaleString()}</div>
+                </div>
+                <div class="stat-box success">
+                    <div class="stat-label">月收入</div>
+                    <div class="stat-value">¥${monthlyIncome.toLocaleString()}</div>
+                </div>
+                <div class="stat-box ${(monthlyIncome - totalMonthlyPayment) / monthlyIncome < 0.3 ? 'warning' : ''}">
+                    <div class="stat-label">还款后可用</div>
+                    <div class="stat-value" style="color:${(monthlyIncome - totalMonthlyPayment) >= 0 ? 'var(--success)' : 'var(--danger)'};">¥${(monthlyIncome - totalMonthlyPayment).toLocaleString()}</div>
+                </div>
+            </div>`;
+        }
+
+        function getTotalMonthlyLoanPayment() {
+            let total = 0;
+            if (loans.car && loans.car.monthlyPayment) total += loans.car.monthlyPayment;
+            if (loans.house && loans.house.monthlyPayment) total += loans.house.monthlyPayment;
+            if (loans.credit && loans.credit.monthlyPayment) total += loans.credit.monthlyPayment;
+            return total;
+        }
+
+        function getTotalRemainingDebt() {
+            let total = 0;
+            if (loans.car) total += loans.car.remainingPrincipal || 0;
+            if (loans.house) total += loans.house.remainingPrincipal || 0;
+            if (loans.credit) total += loans.credit.remainingPrincipal || 0;
+            return total;
+        }
+
+        function renderCarLoan() {
+            const loan = loans.car;
+            const detailsEl = document.getElementById('carLoanDetails');
+            const statusEl = document.getElementById('carLoanStatus');
+            const totalEl = document.getElementById('carLoanTotal');
+            const repayBtn = document.getElementById('carRepayBtn');
+            const deleteBtn = document.getElementById('carDeleteBtn');
+
+            if (loan) {
+                statusEl.textContent = `${loan.termMonths - (loan.paidMonths || 0)}期未还 / 共${loan.termMonths}期`;
+                totalEl.textContent = `¥${(loan.remainingPrincipal || loan.loanAmount).toLocaleString()}`;
+
+                const progress = ((loan.termMonths - (loan.paidMonths || 0)) / loan.termMonths * 100).toFixed(1);
+                const monthlyInterest = loan.remainingPrincipal * loan.annualRate / 100 / 12;
+                const upcoming = getUpcomingPayment(loan, 'car');
+
+                detailsEl.innerHTML = `
+                    <div class="loan-progress"><div class="loan-progress-fill car" style="width:${100-progress}%"></div></div>
+                    <div class="loan-stats">
+                        <div class="loan-stat"><div class="loan-stat-label">月供</div><div class="loan-stat-value" style="color:#3b82f6;">¥${loan.monthlyPayment.toLocaleString()}</div></div>
+                        <div class="loan-stat"><div class="loan-stat-label">剩余本金</div><div class="loan-stat-value">¥${(loan.remainingPrincipal || loan.loanAmount).toLocaleString()}</div></div>
+                        <div class="loan-stat"><div class="loan-stat-label">年利率</div><div class="loan-stat-value">${loan.annualRate}%</div></div>
+                        <div class="loan-stat"><div class="loan-stat-label">下次还款日</div><div class="loan-stat-value">${loan.repaymentDay}日</div></div>
+                    </div>
+                    ${upcoming && upcoming.daysUntil <= 7 ? `<div class="upcoming-payment ${upcoming.daysUntil <= 3 ? 'soon' : ''}"><span>🔔</span><span><strong>即将还款：</strong>${upcoming.date.toLocaleDateString('zh-CN')} ${upcoming.daysUntil}天后，需还¥${upcoming.monthlyPayment.toLocaleString()}</span></div>` : ''}
+                `;
+
+                repayBtn.disabled = false;
+                deleteBtn.disabled = false;
+
+                // 填充表单
+                document.getElementById('carTotalAmount').value = loan.totalAmount || '';
+                document.getElementById('carLoanAmount').value = loan.loanAmount || '';
+                document.getElementById('carAnnualRate').value = loan.annualRate || '';
+                document.getElementById('carTermMonths').value = loan.termMonths || '';
+                document.getElementById('carRepaymentDay').value = loan.repaymentDay || 5;
+                document.getElementById('carRepaymentMethod').value = loan.repaymentMethod || 'equalPrincipal';
+            } else {
+                detailsEl.innerHTML = '';
+                statusEl.textContent = '未添加贷款';
+                totalEl.textContent = '¥0';
+                repayBtn.disabled = true;
+                deleteBtn.disabled = true;
+            }
+        }
+
+        function saveCarLoan() {
+            const totalAmount = parseFloat(document.getElementById('carTotalAmount').value);
+            const loanAmount = parseFloat(document.getElementById('carLoanAmount').value);
+            const annualRate = parseFloat(document.getElementById('carAnnualRate').value);
+            const termMonths = parseInt(document.getElementById('carTermMonths').value);
+            const repaymentDay = parseInt(document.getElementById('carRepaymentDay').value) || 5;
+            const repaymentMethod = document.getElementById('carRepaymentMethod').value;
+
+            if (!loanAmount || !annualRate || !termMonths) {
+                alert('请填写贷款本金、利率和期限');
+                return;
+            }
+
+            const monthlyPayment = calculateMonthlyPayment(loanAmount, annualRate, termMonths, repaymentMethod);
+
+            loans.car = {
+                totalAmount: totalAmount || loanAmount,
+                loanAmount: loanAmount,
+                remainingPrincipal: loanAmount,
+                annualRate: annualRate,
+                termMonths: termMonths,
+                monthlyPayment: monthlyPayment,
+                repaymentDay: repaymentDay,
+                repaymentMethod: repaymentMethod,
+                startDate: loans.car?.startDate || new Date().toISOString().split('T')[0],
+                paidMonths: loans.car?.paidMonths || 0,
+                history: loans.car?.history || []
+            };
+
+            saveToLocal();
+            renderLoans();
+            showToast('车辆贷款已保存！');
+        }
+
+        function recordCarRepayment() {
+            if (!loans.car) return;
+            const amount = parseFloat(prompt(`车辆贷款还款金额 (月供: ¥${loans.car.monthlyPayment.toLocaleString()})`, loans.car.monthlyPayment));
+            if (isNaN(amount) || amount <= 0) return;
+
+            loans.car.paidMonths = (loans.car.paidMonths || 0) + 1;
+            loans.car.remainingPrincipal = Math.max(0, loans.car.remainingPrincipal - amount + (loans.car.monthlyPayment - amount > 0 ? loans.car.monthlyPayment - amount : 0));
+
+            // 简化计算：每还一期，本金减少月供-利息
+            const monthlyInterest = loans.car.remainingPrincipal * loans.car.annualRate / 100 / 12;
+            const principalPaid = Math.min(amount - monthlyInterest, loans.car.remainingPrincipal);
+            loans.car.remainingPrincipal = Math.max(0, loans.car.remainingPrincipal - principalPaid);
+
+            const now = new Date();
+            loans.car.history.unshift({ date: now.toISOString().split('T')[0], amount: amount });
+            if (loans.car.history.length > 24) loans.car.history = loans.car.history.slice(0, 24);
+
+            saveToLocal();
+            renderLoans();
+            showToast('还款记录已保存！');
+        }
+
+        function deleteCarLoan() {
+            if (!loans.car) return;
+            if (confirm('确定要删除车辆贷款记录吗？')) {
+                loans.car = null;
+                document.getElementById('carTotalAmount').value = '';
+                document.getElementById('carLoanAmount').value = '';
+                document.getElementById('carAnnualRate').value = '';
+                document.getElementById('carTermMonths').value = '';
+                document.getElementById('carRepaymentDay').value = '5';
+                saveToLocal();
+                renderLoans();
+                showToast('车辆贷款已删除！');
+            }
+        }
+
+        function renderHouseLoan() {
+            const loan = loans.house;
+            const detailsEl = document.getElementById('houseLoanDetails');
+            const statusEl = document.getElementById('houseLoanStatus');
+            const totalEl = document.getElementById('houseLoanTotal');
+            const repayBtn = document.getElementById('houseRepayBtn');
+            const deleteBtn = document.getElementById('houseDeleteBtn');
+
+            if (loan) {
+                statusEl.textContent = `${loan.termMonths - (loan.paidMonths || 0)}期未还 / 共${loan.termMonths}期`;
+                totalEl.textContent = `¥${(loan.remainingPrincipal || loan.loanAmount).toLocaleString()}`;
+
+                const progress = ((loan.termMonths - (loan.paidMonths || 0)) / loan.termMonths * 100).toFixed(1);
+                const upcoming = getUpcomingPayment(loan, 'house');
+
+                detailsEl.innerHTML = `
+                    <div class="loan-progress"><div class="loan-progress-fill house" style="width:${100-progress}%"></div></div>
+                    <div class="loan-stats">
+                        <div class="loan-stat"><div class="loan-stat-label">月供</div><div class="loan-stat-value" style="color:#10b981;">¥${loan.monthlyPayment.toLocaleString()}</div></div>
+                        <div class="loan-stat"><div class="loan-stat-label">剩余本金</div><div class="loan-stat-value">¥${(loan.remainingPrincipal || loan.loanAmount).toLocaleString()}</div></div>
+                        <div class="loan-stat"><div class="loan-stat-label">年利率</div><div class="loan-stat-value">${loan.annualRate}%</div></div>
+                        <div class="loan-stat"><div class="loan-stat-label">下次还款日</div><div class="loan-stat-value">${loan.repaymentDay}日</div></div>
+                    </div>
+                    ${upcoming && upcoming.daysUntil <= 7 ? `<div class="upcoming-payment ${upcoming.daysUntil <= 3 ? 'soon' : ''}"><span>🔔</span><span><strong>即将还款：</strong>${upcoming.date.toLocaleDateString('zh-CN')} ${upcoming.daysUntil}天后，需还¥${upcoming.monthlyPayment.toLocaleString()}</span></div>` : ''}
+                `;
+
+                repayBtn.disabled = false;
+                deleteBtn.disabled = false;
+
+                document.getElementById('houseTotalAmount').value = loan.totalAmount || '';
+                document.getElementById('houseLoanAmount').value = loan.loanAmount || '';
+                document.getElementById('houseAnnualRate').value = loan.annualRate || '';
+                document.getElementById('houseTermMonths').value = loan.termMonths || '';
+                document.getElementById('houseRepaymentDay').value = loan.repaymentDay || 5;
+                document.getElementById('houseRepaymentMethod').value = loan.repaymentMethod || 'equalPrincipal';
+            } else {
+                detailsEl.innerHTML = '';
+                statusEl.textContent = '未添加贷款';
+                totalEl.textContent = '¥0';
+                repayBtn.disabled = true;
+                deleteBtn.disabled = true;
+            }
+        }
+
+        function saveHouseLoan() {
+            const totalAmount = parseFloat(document.getElementById('houseTotalAmount').value);
+            const loanAmount = parseFloat(document.getElementById('houseLoanAmount').value);
+            const annualRate = parseFloat(document.getElementById('houseAnnualRate').value);
+            const termMonths = parseInt(document.getElementById('houseTermMonths').value);
+            const repaymentDay = parseInt(document.getElementById('houseRepaymentDay').value) || 5;
+            const repaymentMethod = document.getElementById('houseRepaymentMethod').value;
+
+            if (!loanAmount || !annualRate || !termMonths) {
+                alert('请填写贷款本金、利率和期限');
+                return;
+            }
+
+            const monthlyPayment = calculateMonthlyPayment(loanAmount, annualRate, termMonths, repaymentMethod);
+
+            loans.house = {
+                totalAmount: totalAmount || loanAmount,
+                loanAmount: loanAmount,
+                remainingPrincipal: loanAmount,
+                annualRate: annualRate,
+                termMonths: termMonths,
+                monthlyPayment: monthlyPayment,
+                repaymentDay: repaymentDay,
+                repaymentMethod: repaymentMethod,
+                startDate: loans.house?.startDate || new Date().toISOString().split('T')[0],
+                paidMonths: loans.house?.paidMonths || 0,
+                history: loans.house?.history || []
+            };
+
+            saveToLocal();
+            renderLoans();
+            showToast('房屋贷款已保存！');
+        }
+
+        function recordHouseRepayment() {
+            if (!loans.house) return;
+            const amount = parseFloat(prompt(`房屋贷款还款金额 (月供: ¥${loans.house.monthlyPayment.toLocaleString()})`, loans.house.monthlyPayment));
+            if (isNaN(amount) || amount <= 0) return;
+
+            loans.house.paidMonths = (loans.house.paidMonths || 0) + 1;
+            const monthlyInterest = loans.house.remainingPrincipal * loans.house.annualRate / 100 / 12;
+            const principalPaid = Math.min(amount - monthlyInterest, loans.house.remainingPrincipal);
+            loans.house.remainingPrincipal = Math.max(0, loans.house.remainingPrincipal - principalPaid);
+
+            const now = new Date();
+            loans.house.history.unshift({ date: now.toISOString().split('T')[0], amount: amount });
+            if (loans.house.history.length > 24) loans.house.history = loans.house.history.slice(0, 24);
+
+            saveToLocal();
+            renderLoans();
+            showToast('还款记录已保存！');
+        }
+
+        function deleteHouseLoan() {
+            if (!loans.house) return;
+            if (confirm('确定要删除房屋贷款记录吗？')) {
+                loans.house = null;
+                document.getElementById('houseTotalAmount').value = '';
+                document.getElementById('houseLoanAmount').value = '';
+                document.getElementById('houseAnnualRate').value = '';
+                document.getElementById('houseTermMonths').value = '';
+                document.getElementById('houseRepaymentDay').value = '5';
+                saveToLocal();
+                renderLoans();
+                showToast('房屋贷款已删除！');
+            }
+        }
+
+        function renderCreditLoan() {
+            const loan = loans.credit;
+            const detailsEl = document.getElementById('creditLoanDetails');
+            const statusEl = document.getElementById('creditLoanStatus');
+            const totalEl = document.getElementById('creditLoanTotal');
+            const repayBtn = document.getElementById('creditRepayBtn');
+            const deleteBtn = document.getElementById('creditDeleteBtn');
+
+            if (loan) {
+                statusEl.textContent = loan.termMonths ? `${loan.termMonths - (loan.paidMonths || 0)}期未还 / 共${loan.termMonths}期` : '正常使用中';
+                totalEl.textContent = `¥${(loan.remainingPrincipal || loan.remainingAmount).toLocaleString()}`;
+
+                const progress = loan.termMonths ? ((loan.termMonths - (loan.paidMonths || 0)) / loan.termMonths * 100).toFixed(1) : 0;
+                const upcoming = getUpcomingPayment(loan, 'credit');
+
+                detailsEl.innerHTML = `
+                    ${loan.termMonths ? `<div class="loan-progress"><div class="loan-progress-fill credit" style="width:${100-progress}%"></div></div>` : ''}
+                    <div class="loan-stats">
+                        <div class="loan-stat"><div class="loan-stat-label">月供/最低还款</div><div class="loan-stat-value" style="color:#f59e0b;">¥${(loan.monthlyPayment || loan.minimumPayment || 0).toLocaleString()}</div></div>
+                        <div class="loan-stat"><div class="loan-stat-label">当前欠款</div><div class="loan-stat-value">¥${(loan.remainingPrincipal || loan.remainingAmount || 0).toLocaleString()}</div></div>
+                        <div class="loan-stat"><div class="loan-stat-label">年利率</div><div class="loan-stat-value">${loan.annualRate}%</div></div>
+                        <div class="loan-stat"><div class="loan-stat-label">下次还款日</div><div class="loan-stat-value">${loan.repaymentDay}日</div></div>
+                    </div>
+                    ${upcoming && upcoming.daysUntil <= 7 ? `<div class="upcoming-payment ${upcoming.daysUntil <= 3 ? 'soon' : ''}"><span>🔔</span><span><strong>即将还款：</strong>${upcoming.date.toLocaleDateString('zh-CN')} ${upcoming.daysUntil}天后，需还¥${upcoming.monthlyPayment.toLocaleString()}</span></div>` : ''}
+                `;
+
+                repayBtn.disabled = false;
+                deleteBtn.disabled = false;
+
+                document.getElementById('creditAmount').value = loan.remainingPrincipal || loan.remainingAmount || '';
+                document.getElementById('creditAnnualRate').value = loan.annualRate || '';
+                document.getElementById('creditMonthlyRate').value = loan.monthlyRate || '';
+                document.getElementById('creditTermMonths').value = loan.termMonths || '';
+                document.getElementById('creditRepaymentDay').value = loan.repaymentDay || 5;
+            } else {
+                detailsEl.innerHTML = '';
+                statusEl.textContent = '未添加记录';
+                totalEl.textContent = '¥0';
+                repayBtn.disabled = true;
+                deleteBtn.disabled = true;
+            }
+        }
+
+        function saveCreditLoan() {
+            const amount = parseFloat(document.getElementById('creditAmount').value);
+            const annualRate = parseFloat(document.getElementById('creditAnnualRate').value);
+            const monthlyRate = parseFloat(document.getElementById('creditMonthlyRate').value);
+            const termMonths = parseInt(document.getElementById('creditTermMonths').value);
+            const repaymentDay = parseInt(document.getElementById('creditRepaymentDay').value) || 5;
+
+            if (!amount) {
+                alert('请填写欠款金额');
+                return;
+            }
+
+            const monthlyPayment = termMonths ? amount / termMonths : amount * (monthlyRate / 100);
+
+            loans.credit = {
+                remainingAmount: amount,
+                remainingPrincipal: amount,
+                annualRate: annualRate || 18,
+                monthlyRate: monthlyRate || 0.72,
+                termMonths: termMonths || null,
+                monthlyPayment: monthlyPayment,
+                minimumPayment: amount * 0.05,
+                repaymentDay: repaymentDay,
+                startDate: loans.credit?.startDate || new Date().toISOString().split('T')[0],
+                paidMonths: loans.credit?.paidMonths || 0,
+                history: loans.credit?.history || []
+            };
+
+            saveToLocal();
+            renderLoans();
+            showToast('信用卡分期记录已保存！');
+        }
+
+        function recordCreditRepayment() {
+            if (!loans.credit) return;
+            const amount = parseFloat(prompt(`信用卡还款金额 (月供: ¥${(loans.credit.monthlyPayment || loans.credit.minimumPayment).toLocaleString()})`, loans.credit.monthlyPayment || loans.credit.minimumPayment));
+            if (isNaN(amount) || amount <= 0) return;
+
+            loans.credit.paidMonths = (loans.credit.paidMonths || 0) + 1;
+            loans.credit.remainingPrincipal = Math.max(0, (loans.credit.remainingPrincipal || loans.credit.remainingAmount) - amount);
+            loans.credit.remainingAmount = loans.credit.remainingPrincipal;
+
+            const now = new Date();
+            loans.credit.history.unshift({ date: now.toISOString().split('T')[0], amount: amount });
+            if (loans.credit.history.length > 24) loans.credit.history = loans.credit.history.slice(0, 24);
+
+            saveToLocal();
+            renderLoans();
+            showToast('还款记录已保存！');
+        }
+
+        function deleteCreditLoan() {
+            if (!loans.credit) return;
+            if (confirm('确定要删除信用卡分期记录吗？')) {
+                loans.credit = null;
+                document.getElementById('creditAmount').value = '';
+                document.getElementById('creditAnnualRate').value = '';
+                document.getElementById('creditMonthlyRate').value = '';
+                document.getElementById('creditTermMonths').value = '';
+                document.getElementById('creditRepaymentDay').value = '5';
+                saveToLocal();
+                renderLoans();
+                showToast('信用卡分期记录已删除！');
+            }
+        }
+
+        function renderLoanAdvice() {
+            const container = document.getElementById('loanAdvice');
+            const adviceList = [];
+            const totalMonthlyPayment = getTotalMonthlyLoanPayment();
+            const monthlyFixedTotal = getMonthlyFixedTotal();
+            const totalMonthlyExpense = totalMonthlyPayment + monthlyFixedTotal;
+            const availableAfterExpenses = monthlyIncome - totalMonthlyExpense;
+
+            // 利息分析建议
+            if (loans.credit && loans.credit.annualRate > 12) {
+                adviceList.push({
+                    icon: '⚠️',
+                    title: '信用卡利率过高',
+                    type: 'warning',
+                    content: `信用卡分期年利率${loans.credit.annualRate}%较高，建议：1) 优先偿还信用卡欠款；2) 使用低利率贷款(如房屋贷款)置换信用卡债务；3) 避免最低还款，因为最低还款额只降低本金，利息会滚雪球。`
+                });
+            }
+
+            if (loans.car && loans.house) {
+                // 比较车贷和房贷利率
+                if (loans.car.annualRate > loans.house.annualRate) {
+                    adviceList.push({
+                        icon: '💡',
+                        title: '提前还款优先级建议',
+                        type: 'info',
+                        content: `车辆贷款年利率${loans.car.annualRate}%高于房屋贷款${loans.house.annualRate}%，建议优先偿还车贷以节省利息支出。`
+                    });
+                }
+            }
+
+            // 资金流建议
+            if (availableAfterExpenses < monthlyIncome * 0.3 && availableAfterExpenses > 0) {
+                adviceList.push({
+                    icon: '⚠️',
+                    title: '资金链风险提示',
+                    type: 'warning',
+                    content: `还款后可用资金仅剩¥${availableAfterExpenses.toLocaleString()}，占月收入${(availableAfterExpenses / monthlyIncome * 100).toFixed(1)}%。建议保留至少30%的月收入作为流动资金应急。`
+                });
+            } else if (availableAfterExpenses <= 0) {
+                adviceList.push({
+                    icon: '🚨',
+                    title: '资金链紧张！',
+                    type: 'danger',
+                    content: `收入无法覆盖固定支出和贷款还款！建议：1) 立即与贷款机构协商延期；2) 寻找额外收入来源；3) 考虑提前还款以减少月供。`
+                });
+            } else {
+                adviceList.push({
+                    icon: '✅',
+                    title: '资金流状况良好',
+                    type: 'success',
+                    content: `还款后可用资金¥${availableAfterExpenses.toLocaleString()}，占总收入${(availableAfterExpenses / monthlyIncome * 100).toFixed(1)}%，财务状况健康。`
+                });
+            }
+
+            // 最佳还款策略
+            const activeLoans = [];
+            if (loans.car) activeLoans.push({ name: '车辆贷款', rate: loans.car.annualRate, remaining: loans.car.remainingPrincipal, monthly: loans.car.monthlyPayment });
+            if (loans.house) activeLoans.push({ name: '房屋贷款', rate: loans.house.annualRate, remaining: loans.house.remainingPrincipal, monthly: loans.house.monthlyPayment });
+            if (loans.credit) activeLoans.push({ name: '信用卡分期', rate: loans.credit.annualRate, remaining: loans.credit.remainingPrincipal || loans.credit.remainingAmount, monthly: loans.credit.monthlyPayment || loans.credit.minimumPayment });
+
+            if (activeLoans.length > 0) {
+                activeLoans.sort((a, b) => b.rate - a.rate);
+                adviceList.push({
+                    icon: '🎯',
+                    title: '还款优先级建议（雪崩法）',
+                    type: 'info',
+                    content: `按利率从高到低还款：${activeLoans.map(l => `${l.name}(${l.rate}%)`).join(' → ')}。在保证所有贷款按时还款的基础上，额外资金优先偿还利率最高的贷款。`
+                });
+
+                adviceList.push({
+                    icon: '📅',
+                    title: '等额本金vs等额本息建议',
+                    type: 'info',
+                    content: '等额本金总利息更少，适合前期还款能力强的用户；等额本息每月还款固定，便于资金管理。如果想节省利息且月供压力不大，选择等额本金。'
+                });
+            }
+
+            // 提前还款建议
+            if (getTotalRemainingDebt() > 0 && availableAfterExpenses > 0) {
+                const extraPayment = Math.min(availableAfterExpenses * 0.3, availableAfterExpenses - monthlyIncome * 0.3);
+                if (extraPayment > 500) {
+                    adviceList.push({
+                        icon: '💰',
+                        title: '提前还款建议',
+                        type: 'success',
+                        content: `建议每月额外投入¥${extraPayment.toLocaleString()}进行提前还款，可有效缩短还款期限并节省利息。选择利率最高的贷款优先提前还款。`
+                    });
+                }
+            }
+
+            container.innerHTML = adviceList.map(a => `
+                <div class="advice-item" style="background:${a.type === 'danger' ? '#fef2f2' : a.type === 'warning' ? '#fffbeb' : a.type === 'success' ? '#ecfdf5' : '#eff6ff'};border-left:4px solid ${a.type === 'danger' ? '#ef4444' : a.type === 'warning' ? '#f59e0b' : a.type === 'success' ? '#10b981' : '#3b82f6'};padding:15px;margin-bottom:10px;border-radius:0 8px 8px 0;">
+                    <div class="advice-item-title">${a.icon} ${a.title}</div>
+                    <div class="advice-item-content">${a.content}</div>
+                </div>
+            `).join('');
+        }
+
+        function renderRepaymentSchedule() {
+            const container = document.getElementById('repaymentSchedule');
+            const today = new Date();
+            const upcomingPayments = [];
+
+            // 获取所有贷款的即将还款
+            if (loans.car) {
+                const payment = getUpcomingPayment(loans.car, 'car');
+                if (payment) upcomingPayments.push({ ...payment, name: '🚗 车辆贷款', color: '#3b82f6' });
+            }
+            if (loans.house) {
+                const payment = getUpcomingPayment(loans.house, 'house');
+                if (payment) upcomingPayments.push({ ...payment, name: '🏠 房屋贷款', color: '#10b981' });
+            }
+            if (loans.credit) {
+                const payment = getUpcomingPayment(loans.credit, 'credit');
+                if (payment) upcomingPayments.push({ ...payment, name: '💳 信用卡', color: '#f59e0b' });
+            }
+
+            // 按日期排序
+            upcomingPayments.sort((a, b) => a.daysUntil - b.daysUntil);
+
+            if (upcomingPayments.length === 0) {
+                container.innerHTML = '<p style="text-align:center;color:var(--text-light);padding:30px;">暂无贷款记录</p>';
+                return;
+            }
+
+            container.innerHTML = `<div style="margin-bottom:15px;">
+                <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:2px solid var(--border);font-weight:600;">
+                    <span>贷款类型</span>
+                    <span>下次还款日</span>
+                    <span>还款金额</span>
+                    <span>剩余本金</span>
+                    <span>距今天数</span>
+                </div>
+                ${upcomingPayments.map(p => `
+                    <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);align-items:center;" class="${p.daysUntil <= 3 ? 'upcoming-payment soon' : ''}">
+                        <span style="color:${p.color};font-weight:600;">${p.name}</span>
+                        <span>${p.date.toLocaleDateString('zh-CN')}</span>
+                        <span style="font-weight:600;color:var(--danger);">¥${p.monthlyPayment.toLocaleString()}</span>
+                        <span>¥${p.remainingPrincipal.toLocaleString()}</span>
+                        <span><span class="badge ${p.daysUntil <= 3 ? 'badge-soon' : p.daysUntil <= 7 ? 'badge-cd' : 'badge-demand'}">${p.daysUntil}天</span></span>
+                    </div>
+                `).join('')}
+            </div>`;
+        }
+
+        // ==================== 数据导出 ====================
+        function exportData(format) {
+            const data = {
+                version: '1.1',
+                exportDate: new Date().toISOString(),
+                deposits: deposits,
+                expenses: expenses,
+                fixedExpenses: fixedExpenses,
+                monthlyIncome: monthlyIncome,
+                loans: loans
+            };
+
+            let content, filename, mimeType;
+
+            if (format === 'json') {
+                content = JSON.stringify(data, null, 2);
+                filename = `财务数据备份_${new Date().toISOString().split('T')[0]}.json`;
+                mimeType = 'application/json';
+            } else if (format === 'csv') {
+                let csv = '\uFEFF';
+                csv += '=== 存款记录 ===\n类型,银行,金额,利率,存入日期,到期日期,备注\n';
+                deposits.forEach(d => {
+                    csv += `${getTypeName(d.type)},${d.bank},${d.amount},${d.rate}%,${d.startDate},${d.endDate || ''},${d.note || ''}\n`;
+                });
+
+                csv += '\n=== 开销记录 ===\n日期,分类,金额,备注\n';
+                expenses.forEach(e => {
+                    csv += `${e.date},${getCategoryInfo(e.category).name},${e.amount},${e.note || ''}\n`;
+                });
+
+                csv += '\n=== 固定支出配置 ===\n项目,月度预算,最近缴纳日期,最近缴纳金额\n';
+                fixedExpenses.forEach(fe => {
+                    csv += `${fixedExpenseCategories[fe.key].name},${fe.budget},${fe.lastPaidDate || ''},${fe.lastPaidAmount || ''}\n`;
+                });
+
+                csv += `\n=== 导出信息 ===\n月收入,${monthlyIncome}\n导出时间,${new Date().toLocaleString('zh-CN')}\n`;
+
+                filename = `财务数据_${new Date().toISOString().split('T')[0]}.csv`;
+                mimeType = 'text/csv;charset=utf-8';
+            }
+
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+
+            showToast(`数据已导出为${format.toUpperCase()}！`);
+        }
+
+        // ==================== 数据导入 ====================
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const content = e.target.result;
+
+                    if (file.name.endsWith('.json')) {
+                        const data = JSON.parse(content);
+                        if (data.version && data.deposits) {
+                            if (confirm('导入将覆盖现有所有数据！\n\n确定要继续吗？')) {
+                                deposits = data.deposits || [];
+                                expenses = data.expenses || [];
+                                fixedExpenses = data.fixedExpenses || [];
+                                monthlyIncome = data.monthlyIncome || 8000;
+                                loans = data.loans || { car: null, house: null, credit: null };
+                                document.getElementById('monthlyIncomeInput').value = monthlyIncome;
+                                saveToLocal();
+                                renderAll();
+                                showToast('数据导入成功！');
+                            }
+                        } else {
+                            alert('JSON文件格式不正确！');
+                        }
+                    } else if (file.name.endsWith('.csv')) {
+                        alert('CSV导入功能开发中，请使用JSON格式备份文件进行导入。');
+                    }
+                } catch (err) {
+                    alert('文件解析失败：' + err.message);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // ==================== 清空数据 ====================
+        function clearAllData() {
+            if (confirm('⚠️ 警告：此操作将删除所有数据，且无法恢复！\n\n建议先导出JSON备份。\n\n确定要清空所有数据吗？')) {
+                if (confirm('再次确认：所有存款记录、开销记录、固定支出配置都将被删除！')) {
+                    deposits = [];
+                    expenses = [];
+                    fixedExpenses = [];
+                    loans = { car: null, house: null, credit: null };
+                    Object.keys(fixedExpenseCategories).forEach(key => {
+                        fixedExpenses.push({
+                            key: key,
+                            budget: fixedExpenseCategories[key].typicalAmount,
+                            lastPaidDate: null,
+                            lastPaidAmount: 0,
+                            history: []
+                        });
+                    });
+                    saveToLocal();
+                    renderAll();
+                    showToast('所有数据已清空！');
+                }
+            }
+        }
+
+        // ==================== 备份信息更新 ====================
+        function updateBackupInfo() {
+            document.getElementById('depositCount').textContent = deposits.length + ' 条';
+            document.getElementById('expenseCount').textContent = expenses.length + ' 条';
+            document.getElementById('fixedCount').textContent = fixedExpenses.length + ' 项';
+            const loanCount = (loans.car ? 1 : 0) + (loans.house ? 1 : 0) + (loans.credit ? 1 : 0);
+            document.getElementById('lastUpdate').textContent = localStorage.getItem('lastUpdate') || '-';
+        }
+
+        // ==================== 月收入更新 ====================
+        function updateMonthlyIncome(value) {
+            monthlyIncome = parseFloat(value) || 8000;
+            saveToLocal();
+            renderStats();
+            showToast('月收入已更新！');
+        }
+
+        // ==================== LPR数据 ====================
+        async function fetchLPR() {
+            try {
+                const response = await fetch('https://www.codebuddy.cn/v2/tool/financedata', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ api_name: 'shibor_lpr', params: {}, fields: '' })
+                });
+                const data = await response.json();
+                if (data.code === 0 && data.data.items.length > 0) renderLPR(data.data.items.slice(0, 6));
+            } catch (e) {
+                document.getElementById('lprRates').innerHTML = '<p style="color:var(--text-light);">暂无法获取LPR数据</p>';
+            }
+        }
+
+        function renderLPR(items) {
+            const container = document.getElementById('lprRates');
+            container.innerHTML = items.map(item => {
+                const date = item[0], y1 = item[1], y5 = item[2];
+                return `<div class="rate-card"><h4>📅 ${date}</h4><div class="rate-row"><span class="rate-name">1年期 LPR</span><span class="rate-value" style="color:var(--primary)">${y1}%</span></div><div class="rate-row"><span class="rate-name">5年期 LPR</span><span class="rate-value" style="color:var(--success)">${y5}%</span></div></div>`;
+            }).join('');
+        }
+
+        fetchLPR();
+    </script>
+</body>
+</html>
